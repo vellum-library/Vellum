@@ -1,0 +1,195 @@
+{% extends "dashboard.html" %}
+
+{% block title %}Mis estanterías | Vellum{% endblock %}
+
+{% block styles %}
+    {{ super() }}
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/estanterias.css') }}">
+{% endblock %}
+
+{% block dashboard_content %}
+
+<header class="page-header">
+
+    <div>
+
+        <span class="eyebrow">TUS COLECCIONES</span>
+
+        <h1>Mis estanterías</h1>
+
+        <p>Organiza tus historias a tu manera.</p>
+
+    </div>
+
+    <button class="primary-button"
+            id="abrirEstanteria">
+
+        <i data-lucide="plus"></i>
+        Crear estantería
+
+    </button>
+
+</header>
+
+<section>
+
+    <div class="section-header">
+
+        <div>
+
+            <h2>Mis colecciones</h2>
+
+            <p class="book-count">
+                {{ colecciones | length }} estanterías
+            </p>
+
+        </div>
+
+    </div>
+
+    <div class="shelves-grid">
+
+        {% for estanteria in colecciones %}
+
+            <a class="shelf-card"
+               href="{{ url_for('detalle_estanteria',
+                                estanteria_id=estanteria.id) }}">
+
+                <div class="shelf-cover
+                    {% if estanteria.nombre == 'Clásicos' %}
+                        shelf-classics
+                    {% elif estanteria.nombre == 'Ficción' %}
+                        shelf-fiction
+                    {% elif estanteria.nombre == 'Fantasía' %}
+                        shelf-fantasy
+                    {% elif estanteria.nombre == 'Favoritos' %}
+                        shelf-favorites
+                    {% else %}
+                        shelf-custom
+                    {% endif %}">
+
+                    {% if estanteria.nombre == 'Clásicos' %}
+
+                        <i data-lucide="library-big"></i>
+
+                    {% elif estanteria.nombre == 'Ficción' %}
+
+                        <i data-lucide="book-open"></i>
+
+                    {% elif estanteria.nombre == 'Fantasía' %}
+
+                        <i data-lucide="sparkles"></i>
+
+                    {% elif estanteria.nombre == 'Favoritos' %}
+
+                        <i data-lucide="heart"></i>
+
+                    {% else %}
+
+                        <i data-lucide="bookshelf"></i>
+
+                    {% endif %}
+
+                </div>
+
+                <div class="shelf-info">
+
+                    <h3>{{ estanteria.nombre }}</h3>
+
+                    <p>
+                        {{ estanteria.cantidad_libros }}
+                        {{ "libro" if estanteria.cantidad_libros == 1 else "libros" }}
+                    </p>
+
+                </div>
+
+            </a>
+
+        {% endfor %}
+
+        <button class="new-shelf-card"
+                id="nuevaEstanteria">
+
+            <i data-lucide="plus"></i>
+
+            <span>Nueva estantería</span>
+
+        </button>
+
+    </div>
+
+</section>
+
+<!-- Ventana para crear estanterias -->
+
+<dialog id="modalEstanteria" class="modal">
+
+    <form method="POST"
+          action="{{ url_for('crear_estanteria') }}">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="modal-header">
+
+            <h2>Crear estantería</h2>
+
+            <button type="button"
+                    class="close-modal"
+                    id="cerrarEstanteria"
+                    aria-label="Cerrar">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <p>Crea una colección para tus libros.</p>
+
+        <div class="shelf-form-group">
+
+            <label for="nombre">Nombre de la estantería</label>
+
+            <input type="text"
+                   name="nombre"
+                   id="nombre"
+                   maxlength="100"
+                   placeholder="Ej. Lecturas pendientes"
+                   required>
+
+        </div>
+
+        <div class="modal-actions">
+
+            <button type="button"
+                    class="secondary-button"
+                    id="cancelarEstanteria">
+
+                Cancelar
+
+            </button>
+
+            <button type="submit"
+                    class="primary-button">
+
+                Crear estantería
+
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+{% endblock %}
+
+{% block dashboard_scripts %}
+
+<script src="{{ url_for('static', filename='js/estanterias.js') }}"></script>
+
+{% endblock %}

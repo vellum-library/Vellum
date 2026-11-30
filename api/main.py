@@ -1,8 +1,18 @@
 import os
+import uuid
+import zipfile
 import psycopg
+import ebooklib
 
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from pathlib import Path
+from ebooklib import epub
+from psycopg.rows import dict_row
+
+from fastapi import (
+    FastAPI, UploadFile, File,
+    Form, HTTPException
+)
+from fastapi.responses import JSONResponse, FileResponse
 
 app = FastAPI(
     title="Vellum API",
@@ -10,6 +20,13 @@ app = FastAPI(
     version="1.0.0"
 )
 
+UPLOAD_DIR = Path("/app/uploads")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+MAX_SIZE = 45 * 1024 * 1024
+
+
+# Conexion con PostgreSQL
 
 def get_db_connection():
     return psycopg.connect(
@@ -17,9 +34,12 @@ def get_db_connection():
         port=os.environ["DB_PORT"],
         dbname=os.environ["DB_NAME"],
         user=os.environ["DB_USER"],
-        password=os.environ["DB_PASSWORD"]
+        password=os.environ["DB_PASSWORD"],
+        row_factory=dict_row
     )
 
+
+# Pantalla inicial de la API
 
 @app.get("/")
 def inicio():
@@ -27,6 +47,8 @@ def inicio():
         "mensaje": "Bienvenido a Vellum API"
     }
 
+
+# Verificacion de la base de datos
 
 @app.get("/health")
 def health():
@@ -47,3 +69,311 @@ def health():
                 "base_de_datos": "Error de conexion"
             }
         )
+
+
+# Importar libro EPUB
+
+@app.post("/api/libros", status_code=201)
+def importar_libro(
+    usuario_id: int = Form(...),
+    archivo: UploadFile = File(...)
+):
+
+    if not archivo.filename or not archivo.filename.lower().endswith(".epub"):
+        raise HTTPException(
+            status_code=400,
+            detail="Solo se permiten archivos EPUB."
+        )
+
+    identificador = uuid.uuid4().hex
+
+    ruta_epub = UPLOAD_DIR / f"{identificador}.epub"
+    ruta_portada = None
+    guardado = False
+
+    try:
+        contenido = archivo.file.read(MAX_SIZE + 1)
+
+        if len(contenido) > MAX_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="El archivo supera los 45 MB."
+            )
+
+        ruta_epub.write_bytes(contenido)
+
+        # Validar estructura del EPUB
+
+        with zipfile.ZipFile(ruta_epub) as comprimido:
+
+            if sum(
+                item.file_size
+                for item in comprimido.infolist()
+            ) > 200 * 1024 * 1024:
+                raise HTTPException(
+                    status_code=400,
+                    detail="El contenido del EPUB es demasiado grande."
+                )
+
+            if comprimido.read("mimetype") != b"application/epub+zip":
+                raise HTTPException(
+                    status_code=400,
+                    detail="El archivo no es un EPUB valido."
+                )
+
+        # Extraer informacion del libro
+
+        libro = epub.read_epub(str(ruta_epub))
+
+        titulos = libro.get_metadata("DC", "title")
+        autores = libro.get_metadata("DC", "creator")
+
+        titulo = (
+            titulos[0][0]
+            if titulos and titulos[0][0]
+            else Path(archivo.filename).stem
+        )
+
+        autor = (
+            autores[0][0]
+            if autores and autores[0][0]
+            else "Autor desconocido"
+        )
+
+        titulo = titulo.strip()[:255] or "Sin titulo"
+        autor = autor.strip()[:255] or "Autor desconocido"
+
+        # Buscar portada
+
+        portadas = list(
+            libro.get_items_of_type(ebooklib.ITEM_COVER)
+        )
+
+        if not portadas:
+            portadas = [
+                item for item in libro.get_items()
+                if "cover-image" in getattr(item, "properties", [])
+            ]
+
+        if portadas:
+
+            imagen = portadas[0].get_content()
+
+            extension = None
+
+            if imagen.startswith(b"\xff\xd8\xff"):
+                extension = ".jpg"
+
+            elif imagen.startswith(b"\x89PNG\r\n\x1a\n"):
+                extension = ".png"
+
+            if extension:
+                ruta_portada = UPLOAD_DIR / (
+                    identificador + extension
+                )
+
+                ruta_portada.write_bytes(imagen)
+
+        # Registrar libro en PostgreSQL
+
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+
+                cursor.execute(
+                    """
+                    INSERT INTO libros (
+                        usuario_id,
+                        titulo,
+                        autor,
+                        archivo_epub,
+                        portada
+                    )
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING id, titulo, autor
+                    """,
+                    (
+                        usuario_id,
+                        titulo,
+                        autor,
+                        ruta_epub.name,
+                        ruta_portada.name if ruta_portada else None
+                    )
+                )
+
+                resultado = cursor.fetchone()
+
+        guardado = True
+
+        return {
+            "mensaje": "Libro importado correctamente.",
+            "libro": resultado
+        }
+
+    except HTTPException:
+        raise
+
+    except psycopg.Error:
+        raise HTTPException(
+            status_code=500,
+            detail="No se pudo guardar el libro."
+        )
+
+    except OSError:
+        raise HTTPException(
+            status_code=500,
+            detail="No se pudo almacenar el archivo."
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="No se pudo procesar el archivo EPUB."
+        )
+
+    finally:
+        if not guardado:
+            ruta_epub.unlink(missing_ok=True)
+
+            if ruta_portada:
+                ruta_portada.unlink(missing_ok=True)
+
+        archivo.file.close()
+
+
+# Consultar y buscar libros
+
+@app.get("/api/libros")
+def consultar_libros(
+    usuario_id: int,
+    buscar: str = ""
+):
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                SELECT
+                    id,
+                    titulo,
+                    autor,
+                    portada,
+                    fecha_importacion
+                FROM libros
+                WHERE usuario_id = %s
+                AND (
+                    titulo ILIKE %s
+                    OR autor ILIKE %s
+                )
+                ORDER BY fecha_importacion DESC, id DESC
+                """,
+                (
+                    usuario_id,
+                    f"%{buscar}%",
+                    f"%{buscar}%"
+                )
+            )
+
+            return cursor.fetchall()
+
+
+# Consultar un libro
+
+@app.get("/api/libros/{libro_id}")
+def consultar_libro(
+    libro_id: int,
+    usuario_id: int
+):
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                SELECT id, titulo, autor, portada
+                FROM libros
+                WHERE id = %s
+                AND usuario_id = %s
+                """,
+                (libro_id, usuario_id)
+            )
+
+            libro = cursor.fetchone()
+
+    if not libro:
+        raise HTTPException(
+            status_code=404,
+            detail="Libro no encontrado."
+        )
+
+    return libro
+
+
+# Obtener portada de un libro
+
+@app.get("/api/libros/{libro_id}/portada")
+def obtener_portada(
+    libro_id: int,
+    usuario_id: int
+):
+
+    libro = consultar_libro(libro_id, usuario_id)
+
+    if not libro["portada"]:
+        raise HTTPException(
+            status_code=404,
+            detail="Portada no disponible."
+        )
+
+    ruta = UPLOAD_DIR / libro["portada"]
+
+    if not ruta.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Portada no encontrada."
+        )
+
+    return FileResponse(ruta)
+
+
+# Eliminar libro
+
+@app.delete("/api/libros/{libro_id}")
+def eliminar_libro(
+    libro_id: int,
+    usuario_id: int
+):
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                DELETE FROM libros
+                WHERE id = %s
+                AND usuario_id = %s
+                RETURNING archivo_epub, portada
+                """,
+                (libro_id, usuario_id)
+            )
+
+            libro = cursor.fetchone()
+
+            if not libro:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Libro no encontrado."
+                )
+
+    (UPLOAD_DIR / libro["archivo_epub"]).unlink(
+        missing_ok=True
+    )
+
+    if libro["portada"]:
+        (UPLOAD_DIR / libro["portada"]).unlink(
+            missing_ok=True
+        )
+
+    return {
+        "mensaje": "Libro eliminado correctamente."
+    }

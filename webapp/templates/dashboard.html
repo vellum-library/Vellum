@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block styles %}
+
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/dashboard.css') }}">
+
+{% endblock %}
+
+{% block content %}
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+
+        <div class="sidebar-brand">
+            <span class="sidebar-logo">Vellum</span>
+            <span class="sidebar-tagline">
+                TU BIBLIOTECA PERSONAL
+            </span>
+        </div>
+
+        <span class="nav-label">BIBLIOTECA</span>
+
+        <nav class="sidebar-nav">
+
+            <a href="{{ url_for('biblioteca') }}"
+               class="nav-link {% if request.endpoint == 'biblioteca' %}active{% endif %}">
+
+                <i data-lucide="library-big"></i>
+                Mi biblioteca
+
+            </a>
+
+            <a href="{{ url_for('estanterias') }}"
+               class="nav-link {% if request.endpoint in ['estanterias', 'detalle_estanteria'] %}active{% endif %}">
+
+                <i data-lucide="layout-grid"></i>
+                Mis estanterías
+
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+
+            <div class="user-profile">
+
+                <div class="avatar">
+                    {{ session.get("nombre", "U")[0] | upper }}
+                </div>
+
+                <div class="user-info">
+                    <strong>{{ session.get("nombre") }}</strong>
+                    <span>Mi cuenta</span>
+                </div>
+
+            </div>
+
+            <form method="POST"
+                  action="{{ url_for('logout') }}">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <button class="logout-button" type="submit">
+                    <i data-lucide="log-out"></i>
+                    Cerrar sesión
+                </button>
+
+            </form>
+
+        </div>
+
+    </aside>
+
+    <main class="dashboard-main">
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="notification {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        {% block dashboard_content %}{% endblock %}
+
+    </main>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+<script>
+    if (window.lucide) {
+        lucide.createIcons();
+    }
+</script>
+
+{% block dashboard_scripts %}{% endblock %}
+
+{% endblock %}

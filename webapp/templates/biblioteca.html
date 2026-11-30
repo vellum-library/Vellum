@@ -1,44 +1,308 @@
-{% extends "base.html" %}
+{% extends "dashboard.html" %}
 
 {% block title %}Mi biblioteca | Vellum{% endblock %}
 
-{% block content %}
+{% block dashboard_content %}
 
-<main style="padding: 50px;">
+<header class="page-header">
 
-    <h1 style="color: var(--color-accent);">
-        Vellum
-    </h1>
+    <div>
+        <span class="eyebrow">TU RINCÓN LITERARIO</span>
 
-    <h2 style="margin-top: 30px;">
-        ¡Hola, {{ session["nombre"] }}!
-    </h2>
+        <h1>¡Hola, {{ session["nombre"] }}!</h1>
 
-    <p style="margin-top: 15px;">
-        Bienvenido a tu biblioteca personal.
-    </p>
+        <p>Cada libro es una nueva historia por descubrir.</p>
+    </div>
+
+    <button class="primary-button" id="abrirImportar">
+        <i data-lucide="plus"></i>
+        Importar libro
+    </button>
+
+</header>
+
+<section class="library-section">
+
+    <div class="section-header">
+
+        <div>
+            <h2>Mi biblioteca</h2>
+
+            <p class="book-count">
+                {{ libros | length }}
+                {{ "libro" if libros | length == 1 else "libros" }}
+            </p>
+        </div>
+
+        <form class="search-form"
+              method="GET"
+              action="{{ url_for('biblioteca') }}">
+
+            <i data-lucide="search"></i>
+
+            <input type="search"
+                   name="buscar"
+                   placeholder="Buscar título o autor..."
+                   value="{{ buscar }}">
+
+            <button type="submit">Buscar</button>
+
+            {% if buscar %}
+                <a href="{{ url_for('biblioteca') }}"
+                   class="clear-search"
+                   title="Limpiar búsqueda">
+
+                    <i data-lucide="x"></i>
+
+                </a>
+            {% endif %}
+
+        </form>
+
+    </div>
+
+    {% if libros %}
+
+        <div class="books-grid">
+
+            {% for libro in libros %}
+
+                <article class="book-card">
+
+                    <div class="book-cover">
+
+                        {% if libro.portada %}
+
+                            <img
+                                src="{{ url_for('portada_libro', libro_id=libro.id) }}"
+                                alt="Portada de {{ libro.titulo }}"
+                                loading="lazy">
+
+                        {% else %}
+
+                            <div class="fallback-cover">
+
+                                <i data-lucide="book-open"></i>
+
+                                <span>{{ libro.titulo }}</span>
+
+                                <small>{{ libro.autor }}</small>
+
+                            </div>
+
+                        {% endif %}
+
+                        <button
+                            class="book-delete"
+                            type="button"
+                            data-id="{{ libro.id }}"
+                            data-title="{{ libro.titulo }}"
+                            title="Eliminar libro"
+                            aria-label="Eliminar libro">
+
+                            <i data-lucide="trash-2"></i>
+
+                        </button>
+
+                    </div>
+
+                    <div class="book-info">
+
+                        <h3 title="{{ libro.titulo }}">
+                            {{ libro.titulo }}
+                        </h3>
+
+                        <p>{{ libro.autor }}</p>
+
+                    </div>
+
+                </article>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %} {# Para la primera vez o cuando la bilioteca quede vacia #}
+
+        <div class="empty-state">
+
+            <div class="empty-icon">
+                <i data-lucide="book-open"></i>
+            </div>
+
+            {% if buscar %}
+
+                <h3>No encontramos libros</h3>
+
+                <p>
+                    Intenta buscar con otro título o autor.
+                </p>
+
+                <a href="{{ url_for('biblioteca') }}"
+                   class="primary-button">
+
+                    Ver todos los libros
+
+                </a>
+
+            {% else %}
+
+                <h3>Tu historia comienza aquí</h3>
+
+                <p>
+                    Importa tu primer EPUB y comienza
+                    a construir tu biblioteca personal.
+                </p>
+
+                <button class="primary-button"
+                        id="importarVacio">
+
+                    <i data-lucide="plus"></i>
+                    Importar mi primer libro
+
+                </button>
+
+            {% endif %}
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+<!-- Ventana de importacion -->
+
+<dialog id="modalImportar" class="modal">
 
     <form method="POST"
-          action="{{ url_for('logout') }}"
-          style="margin-top: 30px;">
+          action="{{ url_for('importar_libro') }}"
+          enctype="multipart/form-data"
+          id="formImportar">
 
         <input type="hidden"
                name="csrf_token"
                value="{{ csrf_token() }}">
 
-        <button type="submit"
-                style="padding: 12px 20px;
-                       background: var(--color-accent);
-                       color: var(--color-background);
-                       border: none;
-                       border-radius: 8px;">
+        <div class="modal-header">
 
-            Cerrar sesión
+            <h2>Importar libro</h2>
 
-        </button>
+            <button type="button"
+                    class="close-modal"
+                    data-close="modalImportar"
+                    aria-label="Cerrar">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <p>
+            Añade una nueva historia a tu biblioteca.
+        </p>
+
+        <label class="upload-area">
+
+            <i data-lucide="cloud-upload"></i>
+
+            <strong>Selecciona tu archivo EPUB</strong>
+
+            <span>Formato EPUB · Máximo 45 MB</span>
+
+            <input type="file"
+                   name="archivo"
+                   id="archivoEpub"
+                   accept=".epub"
+                   required>
+
+        </label>
+
+        <p id="nombreArchivo" class="selected-file"></p>
+
+        <div class="modal-actions">
+
+            <button type="button"
+                    class="secondary-button"
+                    data-close="modalImportar">
+
+                Cancelar
+
+            </button>
+
+            <button type="submit"
+                    class="primary-button"
+                    id="confirmarImportar">
+
+                Importar libro
+
+            </button>
+
+        </div>
 
     </form>
 
-</main>
+</dialog>
+
+<!-- Ventana de eliminacion -->
+
+<dialog id="modalEliminar" class="modal">
+
+    <form method="POST" id="formEliminar">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="modal-header">
+
+            <h2>Eliminar libro</h2>
+
+            <button type="button"
+                    class="close-modal"
+                    data-close="modalEliminar"
+                    aria-label="Cerrar">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <p>
+            ¿Deseas eliminar
+            <strong id="tituloEliminar"></strong>
+            de tu biblioteca?
+        </p>
+
+        <p class="delete-warning">
+            Esta acción no se puede deshacer.
+        </p>
+
+        <div class="modal-actions">
+
+            <button type="button"
+                    class="secondary-button"
+                    data-close="modalEliminar">
+
+                Cancelar
+
+            </button>
+
+            <button type="submit" class="danger-button">
+                Eliminar libro
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+{% endblock %}
+
+{% block dashboard_scripts %}
+
+<script src="{{ url_for('static', filename='js/biblioteca.js') }}"></script>
 
 {% endblock %}

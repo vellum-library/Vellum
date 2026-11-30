@@ -1,0 +1,114 @@
+{% extends "dashboard.html" %}
+
+{% block title %}{{ estanteria.nombre }} | Vellum{% endblock %}
+
+{% block styles %}
+    {{ super() }}
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/estanterias.css') }}">
+{% endblock %}
+
+{% block dashboard_content %}
+
+<a href="{{ url_for('estanterias') }}"
+   class="back-link">
+
+    <i data-lucide="arrow-left"></i>
+
+    Mis estanterías
+
+</a>
+
+<header class="page-header">
+
+    <div>
+
+        <span class="eyebrow">MI COLECCIÓN</span>
+
+        <h1>{{ estanteria.nombre }}</h1>
+
+        <p>
+            {{ libros | length }}
+            {{ "libro" if libros | length == 1 else "libros" }}
+        </p>
+
+    </div>
+
+</header>
+
+{% if libros %}
+
+    <div class="books-grid">
+
+        {% for libro in libros %}
+
+            <article class="book-card">
+
+                <div class="book-cover">
+
+                    {% if libro.portada %}
+
+                        <img
+                            src="{{ url_for('portada_libro',
+                                            libro_id=libro.id) }}"
+                            alt="Portada de {{ libro.titulo }}">
+
+                    {% else %}
+
+                        <div class="fallback-cover">
+
+                            <i data-lucide="book-open"></i>
+
+                            <span>{{ libro.titulo }}</span>
+
+                            <small>{{ libro.autor }}</small>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+                <div class="book-info">
+
+                    <h3>{{ libro.titulo }}</h3>
+
+                    <p>{{ libro.autor }}</p>
+
+                </div>
+
+            </article>
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    {# Cuando la estanteria esta vacia #}
+
+    <div class="empty-state">
+
+        <div class="empty-icon">
+
+            <i data-lucide="library-big"></i>
+
+        </div>
+
+        <h3>Esta estantería está vacía</h3>
+
+        <p>Aún no hay libros en esta colección.</p>
+
+        <a href="{{ url_for('biblioteca') }}"
+           class="primary-button">
+
+            Ir a mi biblioteca
+
+        </a>
+
+    </div>
+
+{% endif %}
+
+{% endblock %}

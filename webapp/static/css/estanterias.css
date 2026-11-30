@@ -1,0 +1,176 @@
+/* Cuadricula de estanterias */
+
+.shelves-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 24px;
+}
+
+.shelf-card {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid var(--color-border);
+    background: rgba(255, 255, 255, 0.025);
+    transition: transform 0.2s, border-color 0.2s;
+}
+
+.shelf-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--color-accent);
+}
+
+/* Portadas de las estanterias */
+
+.shelf-cover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+}
+
+.shelf-cover svg {
+    width: 54px;
+    height: 54px;
+    stroke-width: 1.3;
+    color: var(--color-text);
+}
+
+.shelf-classics {
+    background-color: #70503F;
+}
+
+.shelf-fiction {
+    background-color: #662549;
+}
+
+.shelf-fantasy {
+    background-color: #451952;
+}
+
+.shelf-favorites {
+    background-color: #AE445A;
+}
+
+.shelf-custom {
+    background-color: #38304F;
+}
+
+/* Informacion */
+
+.shelf-info {
+    padding: 18px;
+}
+
+.shelf-info h3 {
+    font-size: 21px;
+    font-weight: 500;
+    color: var(--color-white);
+    overflow-wrap: anywhere;
+}
+
+.shelf-info p {
+    font-size: 12px;
+    color: var(--color-muted);
+    margin-top: 8px;
+}
+
+/* Tarjeta para crear estanterias */
+
+.new-shelf-card {
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+    border: 1px dashed var(--color-border);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.015);
+    color: var(--color-muted);
+    font-size: 13px;
+}
+
+.new-shelf-card svg {
+    width: 30px;
+    height: 30px;
+    color: var(--color-accent);
+}
+
+.new-shelf-card:hover {
+    border-color: var(--color-accent);
+    background: rgba(243, 159, 90, 0.04);
+}
+
+/* Formulario */
+
+.shelf-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 25px;
+}
+
+.shelf-form-group label {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.shelf-form-group input {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--color-white);
+    outline: none;
+    font-size: 13px;
+}
+
+.shelf-form-group input:focus {
+    border-color: var(--color-accent);
+}
+
+.shelf-form-group input::placeholder {
+    color: var(--color-muted);
+}
+
+/* Regresar a las estanterias */
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 30px;
+    font-size: 13px;
+    color: var(--color-muted);
+}
+
+.back-link svg {
+    width: 17px;
+    height: 17px;
+}
+
+.back-link:hover {
+    color: var(--color-accent);
+}
+
+@media (max-width: 650px) {
+
+    .shelves-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+    }
+
+    .shelf-info {
+        padding: 12px;
+    }
+
+    .shelf-info h3 {
+        font-size: 17px;
+    }
+}

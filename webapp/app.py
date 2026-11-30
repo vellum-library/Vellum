@@ -1,6 +1,8 @@
 import os
 import psycopg
 import requests
+from io import BytesIO
+from flask import send_file, abort
 
 from functools import wraps
 from flask import (
@@ -210,13 +212,315 @@ def logout():
     return redirect(url_for("login"))
 
 
-# Biblioteca personal
+# Consultar y buscar libros
 
 @app.route("/biblioteca")
 @login_required
 def biblioteca():
 
-    return render_template("biblioteca.html")
+    buscar = request.args.get("buscar", "").strip()
+    libros = []
+
+    try:
+        response = requests.get(
+            f"{API_URL}/api/libros",
+            params={
+                "usuario_id": session["usuario_id"],
+                "buscar": buscar
+            },
+            timeout=10
+        )
+
+        response.raise_for_status()
+        libros = response.json()
+
+    except requests.RequestException:
+        flash("No se pudo consultar la biblioteca.", "error")
+
+    return render_template(
+        "biblioteca.html",
+        libros=libros,
+        buscar=buscar
+    )
+
+
+# Importar libro
+
+@app.route("/libros/importar", methods=["POST"])
+@login_required
+def importar_libro():
+
+    archivo = request.files.get("archivo")
+
+    if not archivo or not archivo.filename:
+        flash("Selecciona un archivo EPUB.", "error")
+        return redirect(url_for("biblioteca"))
+
+    if not archivo.filename.lower().endswith(".epub"):
+        flash("Solo se permiten archivos EPUB.", "error")
+        return redirect(url_for("biblioteca"))
+
+    try:
+        response = requests.post(
+            f"{API_URL}/api/libros",
+            data={
+                "usuario_id": session["usuario_id"]
+            },
+            files={
+                "archivo": (
+                    archivo.filename,
+                    archivo.stream,
+                    "application/epub+zip"
+                )
+            },
+            timeout=60
+        )
+
+        if response.status_code == 201:
+            flash("Libro importado correctamente.", "success")
+
+        else:
+            mensaje = response.json().get(
+                "detail",
+                "No se pudo importar el libro."
+            )
+
+            flash(mensaje, "error")
+
+    except (requests.RequestException, ValueError):
+        flash("No se pudo importar el libro.", "error")
+
+    return redirect(url_for("biblioteca"))
+
+
+# Mostrar portada
+
+@app.route("/libros/<int:libro_id>/portada")
+@login_required
+def portada_libro(libro_id):
+
+    try:
+        response = requests.get(
+            f"{API_URL}/api/libros/{libro_id}/portada",
+            params={
+                "usuario_id": session["usuario_id"]
+            },
+            timeout=10
+        )
+
+        if response.status_code == 200:
+            return send_file(
+                BytesIO(response.content),
+                mimetype=response.headers.get(
+                    "Content-Type",
+                    "image/jpeg"
+                ),
+                max_age=0
+            )
+
+    except requests.RequestException:
+        pass
+
+    abort(404)
+
+
+# Eliminar libro
+
+@app.route("/libros/<int:libro_id>/eliminar", methods=["POST"])
+@login_required
+def eliminar_libro(libro_id):
+
+    try:
+        response = requests.delete(
+            f"{API_URL}/api/libros/{libro_id}",
+            params={
+                "usuario_id": session["usuario_id"]
+            },
+            timeout=15
+        )
+
+        if response.status_code == 200:
+
+            with get_db_connection() as conn:
+                with conn.cursor() as cursor:
+
+                    cursor.execute(
+                        """
+                        DELETE FROM estanterias_libros
+                        WHERE libro_id = %s
+                        AND estanteria_id IN (
+                            SELECT id
+                            FROM estanterias
+                            WHERE usuario_id = %s
+                        )
+                        """,
+                        (libro_id, session["usuario_id"])
+                    )
+
+            flash("Libro eliminado correctamente.", "success")
+
+        else:
+            flash("No se pudo eliminar el libro.", "error")
+
+    except (requests.RequestException, psycopg.Error):
+        flash(
+            "Ocurrio un error al procesar la eliminacion.",
+            "error"
+        )
+
+    return redirect(url_for("biblioteca"))
+
+# Consultar estanterias
+
+@app.route("/estanterias")
+@login_required
+def estanterias():
+
+    colecciones = []
+
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+
+                cursor.execute(
+                    """
+                    SELECT
+                        e.id,
+                        e.nombre,
+                        e.imagen,
+                        e.predeterminada,
+                        COUNT(el.libro_id) AS cantidad_libros
+                    FROM estanterias e
+                    LEFT JOIN estanterias_libros el
+                        ON e.id = el.estanteria_id
+                    WHERE e.usuario_id = %s
+                    GROUP BY e.id
+                    ORDER BY e.predeterminada DESC, e.id
+                    """,
+                    (session["usuario_id"],)
+                )
+
+                colecciones = cursor.fetchall()
+
+    except psycopg.Error:
+        flash("No se pudieron consultar las estanterías.", "error")
+
+    return render_template(
+        "estanterias.html",
+        colecciones=colecciones
+    )
+
+
+# Crear estanteria
+
+@app.route("/estanterias/crear", methods=["POST"])
+@login_required
+def crear_estanteria():
+
+    nombre = request.form.get("nombre", "").strip()
+
+    if not nombre or len(nombre) > 100:
+        flash("Ingresa un nombre válido.", "error")
+        return redirect(url_for("estanterias"))
+
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+
+                cursor.execute(
+                    """
+                    INSERT INTO estanterias (
+                        usuario_id,
+                        nombre,
+                        predeterminada
+                    )
+                    VALUES (%s, %s, FALSE)
+                    """,
+                    (session["usuario_id"], nombre)
+                )
+
+        flash("Estantería creada correctamente.", "success")
+
+    except psycopg.errors.UniqueViolation:
+        flash("Ya tienes una estantería con ese nombre.", "error")
+
+    except psycopg.Error:
+        flash("No se pudo crear la estantería.", "error")
+
+    return redirect(url_for("estanterias"))
+
+
+# Consultar contenido de una estanteria
+
+@app.route("/estanterias/<int:estanteria_id>")
+@login_required
+def detalle_estanteria(estanteria_id):
+
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+
+                cursor.execute(
+                    """
+                    SELECT id, nombre, imagen
+                    FROM estanterias
+                    WHERE id = %s
+                    AND usuario_id = %s
+                    """,
+                    (estanteria_id, session["usuario_id"])
+                )
+
+                estanteria = cursor.fetchone()
+
+                if not estanteria:
+                    abort(404)
+
+                cursor.execute(
+                    """
+                    SELECT libro_id
+                    FROM estanterias_libros
+                    WHERE estanteria_id = %s
+                    """,
+                    (estanteria_id,)
+                )
+
+                ids = {
+                    fila["libro_id"]
+                    for fila in cursor.fetchall()
+                }
+
+    except psycopg.Error:
+        flash("No se pudo consultar la estantería.", "error")
+        return redirect(url_for("estanterias"))
+
+    libros = []
+
+    if ids:
+
+        try:
+            response = requests.get(
+                f"{API_URL}/api/libros",
+                params={
+                    "usuario_id": session["usuario_id"]
+                },
+                timeout=10
+            )
+
+            response.raise_for_status()
+
+            libros = [
+                libro for libro in response.json()
+                if libro["id"] in ids
+            ]
+
+        except requests.RequestException:
+            flash("No se pudieron consultar los libros.", "error")
+
+    return render_template(
+        "detalle_estanteria.html",
+        estanteria=estanteria,
+        libros=libros
+    )
 
 
 # Verificacion de servicios
