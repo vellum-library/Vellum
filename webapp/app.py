@@ -359,6 +359,74 @@ def portada_libro(libro_id):
     abort(404)
 
 
+# Consultar progreso de lectura
+
+@app.route("/libros/<int:libro_id>/progreso", methods=["GET"])
+@login_required
+def consultar_progreso(libro_id):
+
+    try:
+
+        response = requests.get(
+            f"{API_URL}/api/libros/{libro_id}/progreso",
+            params={
+                "usuario_id": session["usuario_id"]
+            },
+            timeout=10
+        )
+
+        return jsonify(response.json()), response.status_code
+
+    except (requests.RequestException, ValueError):
+
+        app.logger.exception(
+            "Error al consultar el progreso de lectura"
+        )
+
+        return jsonify({
+            "detail": "No se pudo consultar el progreso."
+        }), 502
+
+
+ # Guardar progreso de lectura
+
+@app.route("/libros/<int:libro_id>/progreso", methods=["PUT"])
+@login_required
+def guardar_progreso(libro_id):
+
+    datos = request.get_json(silent=True)
+
+    if not isinstance(datos, dict):
+
+        return jsonify({
+            "detail": "Datos de progreso inválidos."
+        }), 400
+
+    try:
+
+        response = requests.put(
+            f"{API_URL}/api/libros/{libro_id}/progreso",
+            params={
+                "usuario_id": session["usuario_id"]
+            },
+            json=datos,
+            timeout=10
+        )
+
+        return jsonify(response.json()), response.status_code
+
+    except (requests.RequestException, ValueError):
+
+        app.logger.exception(
+            "Error al guardar el progreso de lectura"
+        )
+
+        return jsonify({
+            "detail": "No se pudo guardar el progreso."
+        }), 502
+
+        
+               
 # Eliminar libro
 
 @app.route("/libros/<int:libro_id>/eliminar", methods=["POST"])
@@ -798,6 +866,64 @@ def quitar_libro_estanteria(estanteria_id):
         flash("No se pudo quitar el libro.", "error")
 
     return redirect(url_for("detalle_estanteria", estanteria_id=estanteria_id))
+
+
+# Pantalla de lectura EPUB
+
+@app.route("/lector/<int:libro_id>")
+@login_required
+def lector(libro_id):
+    try:
+        response = requests.get(
+            f"{API_URL}/api/libros/{libro_id}",
+            params={"usuario_id": session["usuario_id"]},
+            timeout=10
+        )
+
+        if response.status_code == 404:
+            abort(404)
+
+        response.raise_for_status()
+        libro = response.json()
+
+    except (requests.RequestException, ValueError):
+        app.logger.exception("Error al consultar libro para lectura")
+        flash("No se pudo abrir el libro.", "error")
+        return redirect(url_for("biblioteca"))
+
+    return render_template("lector.html", libro=libro)
+
+
+# Recuperar archivo EPUB desde la API
+
+@app.route("/libros/<int:libro_id>/epub")
+@login_required
+def archivo_epub(libro_id):
+    try:
+        response = requests.get(
+            f"{API_URL}/api/libros/{libro_id}/epub",
+            params={"usuario_id": session["usuario_id"]},
+            timeout=(5, 20)
+        )
+
+        if response.status_code == 404:
+            abort(404)
+
+        response.raise_for_status()
+
+    except requests.RequestException:
+        app.logger.exception("Error al recuperar archivo EPUB")
+        abort(502)
+
+    resultado = send_file(
+        BytesIO(response.content),
+        mimetype="application/epub+zip",
+        download_name=f"libro-{libro_id}.epub",
+        max_age=0
+    )
+    resultado.headers["Cache-Control"] = "private, no-store"
+    resultado.headers["X-Content-Type-Options"] = "nosniff"
+    return resultado
 
 
 # Verificacion de servicios

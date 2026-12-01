@@ -69,9 +69,14 @@
 
                 <article class="book-card">
 
-                    <div class="book-cover">
+                <div class="book-cover">
 
-                        {% if libro.portada %}
+                <a href="{{ url_for('lector', libro_id=libro.id) }}"
+                    class="book-read-link"
+                    title="Leer {{ libro.titulo }}"
+                    aria-label="Leer {{ libro.titulo }}">
+
+            {% if libro.portada %}
 
                             <img
                                 src="{{ url_for('portada_libro', libro_id=libro.id) }}"
@@ -91,7 +96,7 @@
                             </div>
 
                         {% endif %}
-
+                        </a>
                         <div class="book-options">
 
                           <button

@@ -760,3 +760,34 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+
+/* Acceso al lector EPUB */
+
+.book-read-link {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.book-read-link img,
+.book-read-link .fallback-cover {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.book-read-link:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+}
+
+.book-read-link:hover img,
+.book-read-link:hover .fallback-cover {
+    filter: brightness(1.08);
+}

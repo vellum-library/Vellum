@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+
+{% block title %}{{ libro.titulo }} | Vellum{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lector.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<div class="reader-layout" id="lector"
+     data-epub-url="{{ url_for('archivo_epub', libro_id=libro.id) }}"
+     data-progreso-url="{{ url_for('consultar_progreso', libro_id=libro.id) }}"
+     data-csrf-token="{{ csrf_token() }}"
+     data-libro-id="{{ libro.id }}"
+     data-theme="dark">
+
+    <!-- Barra superior -->
+
+    <header class="reader-header">
+
+        <div class="reader-header-left">
+
+            <a href="{{ url_for('biblioteca') }}"
+               class="reader-back"
+               title="Volver a mi biblioteca">
+
+                <i data-lucide="arrow-left"></i>
+                <span>Mi biblioteca</span>
+
+            </a>
+
+        </div>
+
+        <div class="reader-book-info">
+
+            <h1>{{ libro.titulo }}</h1>
+            <p>{{ libro.autor }}</p>
+
+        </div>
+
+        <div class="reader-tools">
+
+            <button type="button"
+                    class="reader-tool"
+                    id="abrirIndice"
+                    title="Índice de capítulos"
+                    aria-label="Índice de capítulos"
+                    aria-expanded="false">
+
+                <i data-lucide="list"></i>
+
+            </button>
+
+            <button type="button"
+                    class="reader-tool"
+                    id="abrirAjustes"
+                    title="Ajustes de lectura"
+                    aria-label="Ajustes de lectura"
+                    aria-expanded="false">
+
+                <span class="font-icon">Aa</span>
+
+            </button>
+
+        </div>
+
+    </header>
+
+
+    <!-- Indice de capitulos -->
+
+    <aside class="reader-panel chapter-panel"
+           id="panelIndice" hidden>
+
+        <div class="reader-panel-header">
+
+            <h2>Contenido</h2>
+
+            <button type="button"
+                    class="reader-tool"
+                    id="cerrarIndice"
+                    aria-label="Cerrar índice">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <nav id="listaCapitulos" class="chapter-list">
+
+            <p>Cargando capítulos...</p>
+
+        </nav>
+
+    </aside>
+
+
+    <!-- Ajustes de lectura -->
+
+    <aside class="reader-panel settings-panel"
+           id="panelAjustes" hidden>
+
+        <div class="reader-panel-header">
+
+            <h2>Ajustes de lectura</h2>
+
+            <button type="button"
+                    class="reader-tool"
+                    id="cerrarAjustes"
+                    aria-label="Cerrar ajustes">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <div class="reader-setting">
+
+            <label>Tamaño de letra</label>
+
+            <div class="font-controls">
+
+                <button type="button"
+                        id="disminuirLetra"
+                        aria-label="Disminuir tamaño de letra">
+                    A−
+                </button>
+
+                <span id="tamanoLetra">100%</span>
+
+                <button type="button"
+                        id="aumentarLetra"
+                        aria-label="Aumentar tamaño de letra">
+                    A+
+                </button>
+
+            </div>
+
+        </div>
+
+        <div class="reader-setting">
+
+            <label>Tema de lectura</label>
+
+            <div class="theme-options">
+
+                <button type="button"
+                        class="theme-option theme-light"
+                        data-theme="light"
+                        aria-pressed="false">
+
+                    <span>Aa</span>
+                    Claro
+
+                </button>
+
+                <button type="button"
+                        class="theme-option theme-sepia"
+                        data-theme="sepia"
+                        aria-pressed="false">
+
+                    <span>Aa</span>
+                    Sepia
+
+                </button>
+
+                <button type="button"
+                        class="theme-option theme-dark active"
+                        data-theme="dark"
+                        aria-pressed="true">
+
+                    <span>Aa</span>
+                    Oscuro
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </aside>
+
+
+    <!-- Area principal de lectura -->
+
+    <main class="reader-main">
+
+        <button type="button"
+                class="page-navigation previous-page"
+                id="paginaAnterior"
+                title="Página anterior"
+                aria-label="Página anterior"
+                disabled>
+
+            <i data-lucide="chevron-left"></i>
+
+        </button>
+
+        <div class="reader-content">
+
+            <div class="reader-loading" id="cargandoLibro">
+
+                <i data-lucide="book-open"></i>
+
+                <h2>Abriendo tu libro...</h2>
+
+                <p>Una nueva historia te espera.</p>
+
+            </div>
+
+            <div class="reader-error"
+                 id="errorLectura"
+                 role="alert"
+                 hidden>
+
+                <i data-lucide="book-x"></i>
+
+                <h2>No pudimos abrir este libro</h2>
+
+                <p id="mensajeError">
+                    Ocurrió un error al cargar el archivo EPUB.
+                </p>
+
+                <a href="{{ url_for('biblioteca') }}"
+                   class="reader-return">
+
+                    Volver a mi biblioteca
+
+                </a>
+
+            </div>
+
+            <div id="visorEpub" class="epub-viewer"></div>
+
+        </div>
+
+        <button type="button"
+                class="page-navigation next-page"
+                id="paginaSiguiente"
+                title="Página siguiente"
+                aria-label="Página siguiente"
+                disabled>
+
+            <i data-lucide="chevron-right"></i>
+
+        </button>
+
+    </main>
+
+
+    <!-- Progreso de lectura -->
+
+    <footer class="reader-footer">
+
+        <div class="reader-progress-info">
+
+            <span id="capituloActual">
+                Inicio de lectura
+            </span>
+
+            <span id="porcentajeLectura">0%</span>
+
+        </div>
+
+        <div class="reader-progress-track"
+             id="progresoLectura"
+             role="progressbar"
+             aria-label="Progreso de lectura"
+             aria-valuemin="0"
+             aria-valuemax="100"
+             aria-valuenow="0">
+
+            <div class="reader-progress-fill"
+                 id="barraProgreso"></div>
+
+        </div>
+
+    </footer>
+
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+
+<script>
+    if (window.lucide) {
+        lucide.createIcons();
+    }
+</script>
+
+<script src="{{ url_for('static', filename='js/lector.js') }}"></script>
+
+{% endblock %}

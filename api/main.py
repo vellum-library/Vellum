@@ -8,6 +8,8 @@ from pathlib import Path
 from ebooklib import epub
 from psycopg.rows import dict_row
 
+from pydantic import BaseModel, Field
+
 from fastapi import (
     FastAPI, UploadFile, File,
     Form, HTTPException
@@ -40,6 +42,14 @@ def get_db_connection():
 
 
 # Pantalla inicial de la API
+
+# Modelo para guardar el progreso de lectura
+
+class ProgresoLectura(BaseModel):
+
+    posicion_cfi: str = Field(min_length=1, max_length=10000)
+    porcentaje: float = Field(ge=0, le=100)
+
 
 @app.get("/")
 def inicio():
@@ -336,6 +346,155 @@ def obtener_portada(
     return FileResponse(ruta)
 
 
+# Obtener archivo EPUB de un libro
+
+@app.get("/api/libros/{libro_id}/epub")
+def obtener_epub(
+    libro_id: int,
+    usuario_id: int
+):
+
+    with get_db_connection() as conn:
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                SELECT archivo_epub
+                FROM libros
+                WHERE id = %s
+                AND usuario_id = %s
+                """,
+                (libro_id, usuario_id)
+            )
+
+            libro = cursor.fetchone()
+
+    if not libro:
+        raise HTTPException(
+            status_code=404,
+            detail="Libro no encontrado."
+        )
+
+    ruta = UPLOAD_DIR / libro["archivo_epub"]
+
+    if not ruta.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Archivo EPUB no encontrado."
+        )
+
+    return FileResponse(
+        ruta,
+        media_type="application/epub+zip"
+    )
+
+# Consultar progreso de lectura
+
+@app.get("/api/libros/{libro_id}/progreso")
+def consultar_progreso(libro_id: int, usuario_id: int):
+
+    with get_db_connection() as conn:
+
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                SELECT
+                    l.id,
+                    p.posicion_cfi,
+                    p.porcentaje,
+                    p.ultima_lectura
+                FROM libros l
+                LEFT JOIN progreso_lectura p
+                    ON l.id = p.libro_id
+                WHERE l.id = %s
+                AND l.usuario_id = %s
+                """,
+                (libro_id, usuario_id)
+            )
+
+            progreso = cursor.fetchone()
+
+    if not progreso:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Libro no encontrado."
+        )
+
+    return {
+        "libro_id": libro_id,
+        "posicion_cfi": progreso["posicion_cfi"],
+        "porcentaje": float(progreso["porcentaje"] or 0),
+        "ultima_lectura": progreso["ultima_lectura"]
+    }
+
+ # Guardar o actualizar progreso de lectura
+
+@app.put("/api/libros/{libro_id}/progreso")
+def guardar_progreso(
+    libro_id: int,
+    usuario_id: int,
+    progreso: ProgresoLectura
+):
+
+    with get_db_connection() as conn:
+
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                """
+                SELECT id
+                FROM libros
+                WHERE id = %s
+                AND usuario_id = %s
+                FOR UPDATE
+                """,
+                (libro_id, usuario_id)
+            )
+
+            libro = cursor.fetchone()
+
+            if not libro:
+
+                raise HTTPException(
+                    status_code=404,
+                    detail="Libro no encontrado."
+                )
+
+            cursor.execute(
+                """
+                INSERT INTO progreso_lectura (
+                    libro_id,
+                    posicion_cfi,
+                    porcentaje,
+                    ultima_lectura
+                )
+                VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
+
+                ON CONFLICT (libro_id)
+                DO UPDATE SET
+                    posicion_cfi = EXCLUDED.posicion_cfi,
+                    porcentaje = EXCLUDED.porcentaje,
+                    ultima_lectura = CURRENT_TIMESTAMP
+                """,
+                (
+                    libro_id,
+                    progreso.posicion_cfi,
+                    progreso.porcentaje
+                )
+            )
+
+        conn.commit()
+
+    return {
+        "mensaje": "Progreso guardado correctamente.",
+        "libro_id": libro_id,
+        "posicion_cfi": progreso.posicion_cfi,
+        "porcentaje": progreso.porcentaje
+    }
+    
+       
 # Eliminar libro
 
 @app.delete("/api/libros/{libro_id}")
