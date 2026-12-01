@@ -48,7 +48,7 @@
 
         {% for estanteria in colecciones %}
 
-            <article class="shelf-card">
+            <article class="shelf-card  {% if estanteria.predeterminada %}shelf-default{% endif %}">
 
                 <a class="shelf-link"
                    href="{{ url_for('detalle_estanteria',
@@ -67,23 +67,7 @@
                                 shelf-favorites
                             {% endif %}">
 
-                            {% if estanteria.nombre == 'Clásicos' %}
-
-                                <i data-lucide="library-big"></i>
-
-                            {% elif estanteria.nombre == 'Ficción' %}
-
-                                <i data-lucide="book-open"></i>
-
-                            {% elif estanteria.nombre == 'Fantasía' %}
-
-                                <i data-lucide="sparkles"></i>
-
-                            {% elif estanteria.nombre == 'Favoritos' %}
-
-                                <i data-lucide="heart"></i>
-
-                            {% endif %}
+                            
 
                         </div>
 

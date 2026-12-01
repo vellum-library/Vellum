@@ -9,38 +9,50 @@
 .auth-visual {
     position: relative;
     display: flex;
-    align-items: flex-end;
-    padding: 60px;
-    background-color: var(--color-secondary);
-    background-image:
-        linear-gradient(
-            to top,
-            rgba(29, 26, 57, 0.95),
-            transparent 65%
-        ),
-        url("../images/auth-background.jpg");
-    background-size: cover;
-    background-position: center;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 30px;
+    overflow: hidden;
+    background: radial-gradient(
+        ellipse at center,
+        #382341 0%,
+        #251C36 55%,
+        #1D1A39 100%
+    );
 }
+
+.auth-illustration {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    max-height: 55vh;
+    object-fit: contain;
+}
+
+
 
 .visual-content {
     position: relative;
     max-width: 480px;
+    text-align: center;
 }
 
 .visual-content h2 {
-    font-size: clamp(32px, 3.5vw, 54px);
+    font-size: clamp(25px, 3vw, 38px);
     font-weight: 500;
     line-height: 1.2;
     color: var(--color-white);
-    margin-bottom: 18px;
+    margin-bottom: 12px;
 }
 
 .visual-content p {
-    font-size: 15px;
-    line-height: 1.7;
+    font-size: 13px;
+    line-height: 1.6;
     color: var(--color-text);
 }
+
 
 /* Panel del formulario */
 
@@ -236,5 +248,94 @@
 
     .auth-panel {
         padding: 35px 25px;
+    }
+}
+
+
+/* Ajustes de tamaño del formulario */
+
+.auth-panel {
+    padding: 25px 40px;
+}
+
+.auth-container {
+    max-width: 380px;
+}
+
+.brand {
+    margin-bottom: 22px;
+}
+
+.brand-name {
+    font-size: 40px;
+}
+
+.brand-tagline {
+    font-size: 11px;
+}
+
+.auth-heading {
+    margin-bottom: 20px;
+}
+
+.auth-heading h1 {
+    font-size: 28px;
+    margin-bottom: 6px;
+}
+
+.auth-heading p {
+    font-size: 13px;
+}
+
+.auth-form {
+    gap: 13px;
+}
+
+.form-group {
+    gap: 6px;
+}
+
+.form-group input {
+    padding: 11px 14px;
+    font-size: 13px;
+}
+
+.password-field input {
+    padding-right: 85px;
+}
+
+.auth-button {
+    padding: 13px;
+    margin-top: 5px;
+    cursor: pointer;
+}
+
+.toggle-password {
+    cursor: pointer;
+}
+
+.auth-footer {
+    margin-top: 18px;
+}
+
+.alert {
+    padding: 10px 12px;
+    margin-bottom: 12px;
+}
+
+/* Ajustes para pantallas pequeñas */
+
+@media (max-width: 850px) {
+    .auth-visual {
+        min-height: auto;
+        padding: 25px;
+    }
+
+    .auth-illustration {
+        max-height: 240px;
+    }
+
+    .auth-panel {
+        padding: 30px 25px;
     }
 }
