@@ -3,6 +3,8 @@ services:
     build: ./webapp
     ports:
       - "80:8000"
+    volumes:
+      - shelf_images:/app/shelf_images
     environment:
       SECRET_KEY: ${SECRET_KEY}
       DB_HOST: db-webapp
@@ -65,3 +67,4 @@ volumes:
   webapp_data:
   api_data:
   epub_storage:
+  shelf_images:

@@ -11,13 +11,10 @@ CREATE TABLE IF NOT EXISTS estanterias (
     usuario_id INTEGER NOT NULL,
     nombre VARCHAR(100) NOT NULL,
     imagen VARCHAR(255),
+    color VARCHAR(7) NOT NULL DEFAULT '#38304F',
     predeterminada BOOLEAN DEFAULT FALSE,
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    FOREIGN KEY (usuario_id)
-        REFERENCES usuarios(id)
-        ON DELETE CASCADE,
-
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
     UNIQUE (usuario_id, nombre)
 );
 

@@ -1,6 +1,10 @@
 import os
 import psycopg
 import requests
+import uuid
+
+from pathlib import Path
+from PIL import Image, ImageOps, UnidentifiedImageError
 from io import BytesIO
 from flask import send_file, abort
 
@@ -27,6 +31,22 @@ csrf = CSRFProtect(app)
 
 API_URL = os.environ["API_URL"]
 
+SHELF_IMAGES_DIR = Path("/app/shelf_images")
+SHELF_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+
+MAX_SHELF_IMAGE_SIZE = 5 * 1024 * 1024
+
+DEFAULT_SHELF_COLOR = "#38304F"
+
+SHELF_COLORS = {
+    "#38304F",
+    "#1D1A39",
+    "#451952",
+    "#662549",
+    "#AE445A",
+    "#F39F5A",
+    "#E8BCB9"
+}
 
 # Conexion con PostgreSQL
 
@@ -388,6 +408,7 @@ def estanterias():
                         e.id,
                         e.nombre,
                         e.imagen,
+                        e.color,
                         e.predeterminada,
                         COUNT(el.libro_id) AS cantidad_libros
                     FROM estanterias e
@@ -411,43 +432,198 @@ def estanterias():
     )
 
 
+# Gestion de imagenes de estanterias
+
+def guardar_imagen_estanteria(archivo):
+    if not archivo or not archivo.filename:
+        return None
+
+    datos = archivo.stream.read(MAX_SHELF_IMAGE_SIZE + 1)
+    if len(datos) > MAX_SHELF_IMAGE_SIZE:
+        raise ValueError("La imagen no puede superar los 5 MB.")
+
+    nombre = f"{uuid.uuid4().hex}.jpg"
+    destino = SHELF_IMAGES_DIR / nombre
+
+    try:
+        with Image.open(BytesIO(datos)) as imagen:
+            if imagen.format not in ("JPEG", "PNG"):
+                raise ValueError("Solo se permiten imágenes JPG y PNG.")
+            if imagen.width * imagen.height > 25000000:
+                raise ValueError("La imagen tiene dimensiones demasiado grandes.")
+            imagen = ImageOps.exif_transpose(imagen)
+            imagen.thumbnail((1200, 1200))
+            imagen = imagen.convert("RGB")
+            imagen.save(destino, "JPEG", quality=85)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        borrar_imagen_estanteria(nombre)
+        raise ValueError("No se pudo procesar la imagen. Selecciona un JPG o PNG válido.")
+
+    return nombre
+
+
+def borrar_imagen_estanteria(nombre):
+    if nombre and Path(nombre).name == nombre:
+        try:
+            (SHELF_IMAGES_DIR / nombre).unlink(missing_ok=True)
+        except OSError:
+            app.logger.exception("No se pudo borrar la imagen")
+
+
 # Crear estanteria
 
 @app.route("/estanterias/crear", methods=["POST"])
 @login_required
 def crear_estanteria():
-
     nombre = request.form.get("nombre", "").strip()
+    color = request.form.get("color", DEFAULT_SHELF_COLOR)
+    imagen = None
 
-    if not nombre or len(nombre) > 100:
-        flash("Ingresa un nombre válido.", "error")
+    if not nombre or len(nombre) > 100 or color not in SHELF_COLORS:
+        flash("Revisa el nombre y el color de la estantería.", "error")
+        return redirect(url_for("estanterias"))
+
+    try:
+        imagen = guardar_imagen_estanteria(request.files.get("imagen"))
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO estanterias
+                        (usuario_id, nombre, color, imagen, predeterminada)
+                    VALUES (%s, %s, %s, %s, FALSE)
+                    """,
+                    (session["usuario_id"], nombre, color, imagen)
+                )
+        flash("Estantería creada correctamente.", "success")
+    except ValueError as error:
+        flash(str(error), "error")
+    except psycopg.errors.UniqueViolation:
+        borrar_imagen_estanteria(imagen)
+        flash("Ya tienes una estantería con ese nombre.", "error")
+    except psycopg.Error:
+        borrar_imagen_estanteria(imagen)
+        flash("No se pudo crear la estantería.", "error")
+
+    return redirect(url_for("estanterias"))
+
+
+# Editar estanteria
+
+@app.route("/estanterias/<int:estanteria_id>/editar", methods=["POST"])
+@login_required
+def editar_estanteria(estanteria_id):
+    nombre = request.form.get("nombre", "").strip()
+    color = request.form.get("color", DEFAULT_SHELF_COLOR)
+    quitar = request.form.get("quitar_imagen") == "1"
+    nueva = None
+    anterior = None
+    imagen = None
+
+    if not nombre or len(nombre) > 100 or color not in SHELF_COLORS:
+        flash("Revisa el nombre y el color de la estantería.", "error")
         return redirect(url_for("estanterias"))
 
     try:
         with get_db_connection() as conn:
             with conn.cursor() as cursor:
-
                 cursor.execute(
                     """
-                    INSERT INTO estanterias (
-                        usuario_id,
-                        nombre,
-                        predeterminada
-                    )
-                    VALUES (%s, %s, FALSE)
+                    SELECT imagen, predeterminada FROM estanterias
+                    WHERE id = %s AND usuario_id = %s FOR UPDATE
                     """,
-                    (session["usuario_id"], nombre)
+                    (estanteria_id, session["usuario_id"])
                 )
+                estanteria = cursor.fetchone()
+                if not estanteria:
+                    abort(404)
+                if estanteria["predeterminada"]:
+                    abort(403)
 
-        flash("Estantería creada correctamente.", "success")
-
+                anterior = estanteria["imagen"]
+                nueva = guardar_imagen_estanteria(request.files.get("imagen"))
+                imagen = nueva or (None if quitar else anterior)
+                cursor.execute(
+                    """
+                    UPDATE estanterias SET nombre = %s, color = %s, imagen = %s
+                    WHERE id = %s AND usuario_id = %s AND predeterminada = FALSE
+                    """,
+                    (nombre, color, imagen, estanteria_id, session["usuario_id"])
+                )
+        if anterior != imagen:
+            borrar_imagen_estanteria(anterior)
+        flash("Estantería actualizada correctamente.", "success")
+    except ValueError as error:
+        flash(str(error), "error")
     except psycopg.errors.UniqueViolation:
+        borrar_imagen_estanteria(nueva)
         flash("Ya tienes una estantería con ese nombre.", "error")
-
     except psycopg.Error:
-        flash("No se pudo crear la estantería.", "error")
+        borrar_imagen_estanteria(nueva)
+        flash("No se pudo actualizar la estantería.", "error")
 
     return redirect(url_for("estanterias"))
+
+
+# Eliminar estanteria
+
+@app.route("/estanterias/<int:estanteria_id>/eliminar", methods=["POST"])
+@login_required
+def eliminar_estanteria(estanteria_id):
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT imagen, predeterminada FROM estanterias
+                    WHERE id = %s AND usuario_id = %s FOR UPDATE
+                    """,
+                    (estanteria_id, session["usuario_id"])
+                )
+                estanteria = cursor.fetchone()
+                if not estanteria:
+                    abort(404)
+                if estanteria["predeterminada"]:
+                    abort(403)
+                cursor.execute(
+                    """
+                    DELETE FROM estanterias
+                    WHERE id = %s AND usuario_id = %s AND predeterminada = FALSE
+                    """,
+                    (estanteria_id, session["usuario_id"])
+                )
+        borrar_imagen_estanteria(estanteria["imagen"])
+        flash("Estantería eliminada correctamente.", "success")
+    except psycopg.Error:
+        flash("No se pudo eliminar la estantería.", "error")
+
+    return redirect(url_for("estanterias"))
+
+
+# Mostrar imagen personalizada
+
+@app.route("/estanterias/<int:estanteria_id>/imagen")
+@login_required
+def imagen_estanteria(estanteria_id):
+    with get_db_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT imagen FROM estanterias
+                WHERE id = %s AND usuario_id = %s
+                """,
+                (estanteria_id, session["usuario_id"])
+            )
+            estanteria = cursor.fetchone()
+    if not estanteria or not estanteria["imagen"]:
+        abort(404)
+    nombre = estanteria["imagen"]
+    if Path(nombre).name != nombre:
+        abort(404)
+    ruta = SHELF_IMAGES_DIR / nombre
+    if not ruta.is_file():
+        abort(404)
+    return send_file(ruta, mimetype="image/jpeg", max_age=0)
 
 
 # Consultar contenido de una estanteria
@@ -462,7 +638,7 @@ def detalle_estanteria(estanteria_id):
 
                 cursor.execute(
                     """
-                    SELECT id, nombre, imagen
+                    SELECT id, nombre, imagen, color, predeterminada
                     FROM estanterias
                     WHERE id = %s
                     AND usuario_id = %s

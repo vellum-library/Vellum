@@ -1,3 +1,4 @@
+
 /* Cuadricula de estanterias */
 
 .shelves-grid {
@@ -7,9 +8,9 @@
 }
 
 .shelf-card {
+    position: relative;
     display: block;
     min-width: 0;
-    overflow: hidden;
     border-radius: 12px;
     border: 1px solid var(--color-border);
     background: rgba(255, 255, 255, 0.025);
@@ -19,6 +20,18 @@
 .shelf-card:hover {
     transform: translateY(-4px);
     border-color: var(--color-accent);
+}
+
+.shelf-card:focus-within {
+    z-index: 5;
+}
+
+.shelf-link {
+    display: block;
+    border-radius: 12px;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
 }
 
 /* Portadas de las estanterias */
@@ -38,6 +51,14 @@
     height: 54px;
     stroke-width: 1.3;
     color: var(--color-text);
+}
+
+.shelf-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .shelf-classics {
@@ -79,6 +100,88 @@
     margin-top: 8px;
 }
 
+.shelf-card:has(.shelf-options) .shelf-info {
+    padding-right: 48px;
+}
+
+/* Menu de opciones */
+
+.shelf-options {
+    position: absolute;
+    right: 10px;
+    bottom: 22px;
+    z-index: 5;
+}
+
+.shelf-menu-button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.shelf-menu-button svg {
+    width: 19px;
+    height: 19px;
+}
+
+.shelf-menu-button:hover,
+.shelf-menu-button[aria-expanded="true"] {
+    background: rgba(232, 188, 185, 0.08);
+    color: var(--color-accent);
+}
+
+.shelf-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 190px;
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: #302640;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+}
+
+.shelf-menu button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.shelf-menu button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.shelf-menu button:hover {
+    background: rgba(232, 188, 185, 0.08);
+}
+
+.shelf-menu .eliminar-estanteria {
+    color: #F28B91;
+}
+
+.shelf-menu .eliminar-estanteria:hover {
+    background: rgba(174, 68, 90, 0.15);
+}
+
 /* Tarjeta para crear estanterias */
 
 .new-shelf-card {
@@ -93,6 +196,7 @@
     background: rgba(255, 255, 255, 0.015);
     color: var(--color-muted);
     font-size: 13px;
+    cursor: pointer;
 }
 
 .new-shelf-card svg {
@@ -106,23 +210,39 @@
     background: rgba(243, 159, 90, 0.04);
 }
 
+/* Ventana de creacion y edicion */
+
+.shelf-modal {
+    width: min(480px, 92vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #662549 transparent;
+}
+
+.shelf-modal .modal-header {
+    margin-bottom: 12px;
+}
+
 /* Formulario */
 
 .shelf-form-group {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin-top: 25px;
+    margin-top: 20px;
 }
 
-.shelf-form-group label {
+.shelf-form-group label,
+.shelf-form-group legend {
     font-size: 13px;
     font-weight: 500;
+    color: var(--color-text);
 }
 
-.shelf-form-group input {
+.shelf-form-group input[type="text"] {
     width: 100%;
-    padding: 14px;
+    padding: 12px 14px;
     border: 1px solid var(--color-border);
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.04);
@@ -131,12 +251,206 @@
     font-size: 13px;
 }
 
-.shelf-form-group input:focus {
+.shelf-form-group input[type="text"]:focus {
     border-color: var(--color-accent);
 }
 
 .shelf-form-group input::placeholder {
     color: var(--color-muted);
+}
+
+/* Selector de colores */
+
+.color-fieldset {
+    border: none;
+    padding: 0;
+    min-width: 0;
+}
+
+.color-fieldset legend {
+    margin-bottom: 12px;
+}
+
+.shelf-colors {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.color-option {
+    position: relative;
+    display: inline-flex;
+    cursor: pointer;
+}
+
+.color-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.color-swatch {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 2px solid rgba(232, 188, 185, 0.2);
+    border-radius: 50%;
+    transition: transform 0.2s, border-color 0.2s;
+}
+
+.color-swatch:hover {
+    transform: scale(1.1);
+}
+
+.color-swatch svg {
+    width: 17px;
+    height: 17px;
+    color: var(--color-white);
+    opacity: 0;
+}
+
+.color-option input:checked + .color-swatch {
+    border-color: var(--color-white);
+    box-shadow: 0 0 0 3px rgba(232, 188, 185, 0.12);
+}
+
+.color-option input:checked + .color-swatch svg {
+    opacity: 1;
+}
+
+.color-option input:focus-visible + .color-swatch {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+}
+
+.color-option input[value="#F39F5A"] + .color-swatch svg,
+.color-option input[value="#E8BCB9"] + .color-swatch svg {
+    color: #451952;
+}
+
+/* Vista previa de la estanteria */
+
+.shelf-preview {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 125px;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    transition: background-color 0.2s;
+}
+
+.shelf-preview svg {
+    width: 44px;
+    height: 44px;
+    stroke-width: 1.3;
+    color: var(--color-text);
+}
+
+.shelf-preview img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Seleccionar imagen */
+
+.shelf-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.shelf-upload-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 12px;
+    border: 1px dashed var(--color-border);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025);
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.shelf-upload-button svg {
+    width: 18px;
+    height: 18px;
+    color: var(--color-accent);
+}
+
+.shelf-upload-button:hover {
+    border-color: var(--color-accent);
+    background: rgba(243, 159, 90, 0.05);
+}
+
+.shelf-file-input:focus-visible + .shelf-upload-button {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+}
+
+.shelf-image-hint {
+    font-size: 11px;
+    color: var(--color-muted);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* Quitar imagen personalizada */
+
+.remove-shelf-image {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #F28B91;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.remove-shelf-image svg {
+    width: 15px;
+    height: 15px;
+}
+
+.remove-shelf-image:hover {
+    background: rgba(174, 68, 90, 0.12);
+}
+
+/* Confirmacion de eliminacion */
+
+.shelf-delete-note {
+    margin-top: 14px;
+    padding: 12px;
+    border-left: 3px solid var(--color-accent);
+    border-radius: 4px;
+    background: rgba(243, 159, 90, 0.06);
+    color: var(--color-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* Elementos ocultos */
+
+.shelf-menu[hidden],
+.shelf-preview [hidden],
+.shelf-image-hint[hidden],
+.remove-shelf-image[hidden] {
+    display: none !important;
 }
 
 /* Regresar a las estanterias */
@@ -159,6 +473,8 @@
     color: var(--color-accent);
 }
 
+/* Adaptacion a pantallas pequeñas */
+
 @media (max-width: 650px) {
 
     .shelves-grid {
@@ -172,5 +488,36 @@
 
     .shelf-info h3 {
         font-size: 17px;
+    }
+
+    .shelf-card:has(.shelf-options) .shelf-info {
+        padding-right: 38px;
+    }
+
+    .shelf-options {
+        right: 5px;
+        bottom: 15px;
+    }
+
+    .shelf-menu-button {
+        width: 28px;
+        height: 28px;
+    }
+
+    .shelf-menu {
+        width: 175px;
+    }
+
+    .shelf-colors {
+        gap: 9px;
+    }
+
+    .color-swatch {
+        width: 30px;
+        height: 30px;
+    }
+
+    .shelf-preview {
+        height: 110px;
     }
 }

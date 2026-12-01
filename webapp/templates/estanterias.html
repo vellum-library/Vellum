@@ -1,3 +1,4 @@
+
 {% extends "dashboard.html" %}
 
 {% block title %}Mis estanterías | Vellum{% endblock %}
@@ -14,13 +15,9 @@
 <header class="page-header">
 
     <div>
-
         <span class="eyebrow">TUS COLECCIONES</span>
-
         <h1>Mis estanterías</h1>
-
         <p>Organiza tus historias a tu manera.</p>
-
     </div>
 
     <button class="primary-button"
@@ -38,13 +35,11 @@
     <div class="section-header">
 
         <div>
-
             <h2>Mis colecciones</h2>
 
             <p class="book-count">
                 {{ colecciones | length }} estanterías
             </p>
-
         </div>
 
     </div>
@@ -53,59 +48,130 @@
 
         {% for estanteria in colecciones %}
 
-            <a class="shelf-card"
-               href="{{ url_for('detalle_estanteria',
-                                estanteria_id=estanteria.id) }}">
+            <article class="shelf-card">
 
-                <div class="shelf-cover
-                    {% if estanteria.nombre == 'Clásicos' %}
-                        shelf-classics
-                    {% elif estanteria.nombre == 'Ficción' %}
-                        shelf-fiction
-                    {% elif estanteria.nombre == 'Fantasía' %}
-                        shelf-fantasy
-                    {% elif estanteria.nombre == 'Favoritos' %}
-                        shelf-favorites
+                <a class="shelf-link"
+                   href="{{ url_for('detalle_estanteria',
+                                    estanteria_id=estanteria.id) }}">
+
+                    {% if estanteria.predeterminada %}
+
+                        <div class="shelf-cover
+                            {% if estanteria.nombre == 'Clásicos' %}
+                                shelf-classics
+                            {% elif estanteria.nombre == 'Ficción' %}
+                                shelf-fiction
+                            {% elif estanteria.nombre == 'Fantasía' %}
+                                shelf-fantasy
+                            {% elif estanteria.nombre == 'Favoritos' %}
+                                shelf-favorites
+                            {% endif %}">
+
+                            {% if estanteria.nombre == 'Clásicos' %}
+
+                                <i data-lucide="library-big"></i>
+
+                            {% elif estanteria.nombre == 'Ficción' %}
+
+                                <i data-lucide="book-open"></i>
+
+                            {% elif estanteria.nombre == 'Fantasía' %}
+
+                                <i data-lucide="sparkles"></i>
+
+                            {% elif estanteria.nombre == 'Favoritos' %}
+
+                                <i data-lucide="heart"></i>
+
+                            {% endif %}
+
+                        </div>
+
                     {% else %}
-                        shelf-custom
-                    {% endif %}">
 
-                    {% if estanteria.nombre == 'Clásicos' %}
+                        <div class="shelf-cover shelf-custom"
+                             style="background-color: {{ estanteria.color }};">
 
-                        <i data-lucide="library-big"></i>
+                            {% if estanteria.imagen %}
 
-                    {% elif estanteria.nombre == 'Ficción' %}
+                                <img class="shelf-image"
+                                     src="{{ url_for('imagen_estanteria',
+                                                      estanteria_id=estanteria.id) }}"
+                                     alt="{{ estanteria.nombre }}">
 
-                        <i data-lucide="book-open"></i>
+                            {% else %}
 
-                    {% elif estanteria.nombre == 'Fantasía' %}
+                                <i data-lucide="library-big"
+                                   {% if estanteria.color in ['#F39F5A', '#E8BCB9'] %}
+                                       style="color: #451952;"
+                                   {% endif %}>
+                                </i>
 
-                        <i data-lucide="sparkles"></i>
+                            {% endif %}
 
-                    {% elif estanteria.nombre == 'Favoritos' %}
-
-                        <i data-lucide="heart"></i>
-
-                    {% else %}
-
-                        <i data-lucide="bookshelf"></i>
+                        </div>
 
                     {% endif %}
 
-                </div>
+                    <div class="shelf-info">
 
-                <div class="shelf-info">
+                        <h3>{{ estanteria.nombre }}</h3>
 
-                    <h3>{{ estanteria.nombre }}</h3>
+                        <p>
+                            {{ estanteria.cantidad_libros }}
+                            {{ "libro" if estanteria.cantidad_libros == 1 else "libros" }}
+                        </p>
 
-                    <p>
-                        {{ estanteria.cantidad_libros }}
-                        {{ "libro" if estanteria.cantidad_libros == 1 else "libros" }}
-                    </p>
+                    </div>
 
-                </div>
+                </a>
 
-            </a>
+                {% if not estanteria.predeterminada %}
+
+                    <div class="shelf-options">
+
+                        <button type="button"
+                                class="shelf-menu-button"
+                                aria-label="Opciones de {{ estanteria.nombre }}"
+                                aria-expanded="false">
+
+                            <i data-lucide="ellipsis-vertical"></i>
+
+                        </button>
+
+                        <div class="shelf-menu" hidden>
+
+                            <button type="button"
+                                    class="editar-estanteria"
+                                    data-nombre="{{ estanteria.nombre }}"
+                                    data-color="{{ estanteria.color }}"
+                                    data-url="{{ url_for('editar_estanteria',
+                                                         estanteria_id=estanteria.id) }}"
+                                    data-imagen="{% if estanteria.imagen %}{{ url_for('imagen_estanteria', estanteria_id=estanteria.id) }}{% endif %}">
+
+                                <i data-lucide="pencil"></i>
+                                Editar estantería
+
+                            </button>
+
+                            <button type="button"
+                                    class="eliminar-estanteria"
+                                    data-nombre="{{ estanteria.nombre }}"
+                                    data-url="{{ url_for('eliminar_estanteria',
+                                                         estanteria_id=estanteria.id) }}">
+
+                                <i data-lucide="trash-2"></i>
+                                Eliminar estantería
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                {% endif %}
+
+            </article>
 
         {% endfor %}
 
@@ -113,7 +179,6 @@
                 id="nuevaEstanteria">
 
             <i data-lucide="plus"></i>
-
             <span>Nueva estantería</span>
 
         </button>
@@ -122,20 +187,44 @@
 
 </section>
 
-<!-- Ventana para crear estanterias -->
 
-<dialog id="modalEstanteria" class="modal">
+<!-- Colores disponibles -->
+
+{% set colores = [
+    ('#38304F', 'Morado grisáceo'),
+    ('#1D1A39', 'Morado oscuro'),
+    ('#451952', 'Violeta'),
+    ('#662549', 'Ciruela'),
+    ('#AE445A', 'Rosa oscuro'),
+    ('#F39F5A', 'Naranja'),
+    ('#E8BCB9', 'Rosa claro')
+] %}
+
+
+<!-- Ventana para crear y editar estanterias -->
+
+<dialog id="modalEstanteria" class="modal shelf-modal">
 
     <form method="POST"
-          action="{{ url_for('crear_estanteria') }}">
+          id="formEstanteria"
+          enctype="multipart/form-data"
+          action="{{ url_for('crear_estanteria') }}"
+          data-crear-url="{{ url_for('crear_estanteria') }}">
 
         <input type="hidden"
                name="csrf_token"
                value="{{ csrf_token() }}">
 
+        <input type="hidden"
+               name="quitar_imagen"
+               id="quitarImagen"
+               value="0">
+
         <div class="modal-header">
 
-            <h2>Crear estantería</h2>
+            <h2 id="tituloModalEstanteria">
+                Crear estantería
+            </h2>
 
             <button type="button"
                     class="close-modal"
@@ -148,11 +237,15 @@
 
         </div>
 
-        <p>Crea una colección para tus libros.</p>
+        <p id="descripcionModalEstanteria">
+            Crea una colección para tus libros.
+        </p>
 
         <div class="shelf-form-group">
 
-            <label for="nombre">Nombre de la estantería</label>
+            <label for="nombre">
+                Nombre de la estantería
+            </label>
 
             <input type="text"
                    name="nombre"
@@ -160,6 +253,91 @@
                    maxlength="100"
                    placeholder="Ej. Lecturas pendientes"
                    required>
+
+        </div>
+
+        <fieldset class="shelf-form-group color-fieldset">
+
+            <legend>Color de la estantería</legend>
+
+            <div class="shelf-colors">
+
+                {% for color, etiqueta in colores %}
+
+                    <label class="color-option"
+                           title="{{ etiqueta }}">
+
+                        <input type="radio"
+                               name="color"
+                               value="{{ color }}"
+                               aria-label="{{ etiqueta }}"
+                               {% if loop.first %}checked{% endif %}>
+
+                        <span class="color-swatch"
+                              style="background-color: {{ color }};">
+
+                            <i data-lucide="check"></i>
+
+                        </span>
+
+                    </label>
+
+                {% endfor %}
+
+            </div>
+
+        </fieldset>
+
+        <div class="shelf-form-group">
+
+            <label for="imagenEstanteria">
+                Imagen personalizada (opcional)
+            </label>
+
+            <div class="shelf-preview"
+                 id="vistaPreviaEstanteria"
+                 style="background-color: #38304F;">
+
+                <i data-lucide="library-big"
+                   id="iconoVistaPrevia"></i>
+
+                <img id="imagenVistaPrevia"
+                     alt="Vista previa de la estantería"
+                     hidden>
+
+            </div>
+
+            <input type="file"
+                   name="imagen"
+                   id="imagenEstanteria"
+                   accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                   class="shelf-file-input">
+
+            <label for="imagenEstanteria"
+                   class="shelf-upload-button">
+
+                <i data-lucide="image-plus"></i>
+                Seleccionar imagen
+
+            </label>
+
+            <p class="shelf-image-hint">
+                JPG o PNG · Máximo 5 MB
+            </p>
+
+            <p id="nombreImagen"
+               class="shelf-image-hint"
+               hidden></p>
+
+            <button type="button"
+                    class="remove-shelf-image"
+                    id="eliminarImagen"
+                    hidden>
+
+                <i data-lucide="image-off"></i>
+                Quitar imagen
+
+            </button>
 
         </div>
 
@@ -174,9 +352,71 @@
             </button>
 
             <button type="submit"
-                    class="primary-button">
+                    class="primary-button"
+                    id="guardarEstanteria">
 
                 Crear estantería
+
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+
+<!-- Ventana para eliminar estanterias -->
+
+<dialog id="modalEliminarEstanteria" class="modal">
+
+    <form method="POST"
+          id="formEliminarEstanteria">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="modal-header">
+
+            <h2>Eliminar estantería</h2>
+
+            <button type="button"
+                    class="close-modal"
+                    id="cerrarEliminarEstanteria"
+                    aria-label="Cerrar">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <p>
+            ¿Deseas eliminar la estantería
+            <strong id="nombreEliminarEstanteria"></strong>?
+        </p>
+
+        <p class="shelf-delete-note">
+            Los libros que contiene permanecerán en tu
+            biblioteca personal.
+        </p>
+
+        <div class="modal-actions">
+
+            <button type="button"
+                    class="secondary-button"
+                    id="cancelarEliminarEstanteria">
+
+                Cancelar
+
+            </button>
+
+            <button type="submit"
+                    class="danger-button">
+
+                <i data-lucide="trash-2"></i>
+                Eliminar estantería
 
             </button>
 
