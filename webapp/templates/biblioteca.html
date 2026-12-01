@@ -92,17 +92,46 @@
 
                         {% endif %}
 
-                        <button
-                            class="book-delete"
-                            type="button"
-                            data-id="{{ libro.id }}"
-                            data-title="{{ libro.titulo }}"
-                            title="Eliminar libro"
-                            aria-label="Eliminar libro">
+                        <div class="book-options">
 
-                            <i data-lucide="trash-2"></i>
+                          <button
+                             class="book-menu-button"
+                             type="button"
+                             title="Opciones del libro"
+                             aria-label="Opciones del libro"
+                             aria-expanded="false">
 
-                        </button>
+                             <i data-lucide="ellipsis-vertical"></i>
+
+                         </button>
+
+                        <div class="book-menu" hidden>
+
+                         <button
+                           type="button"
+                           class="book-add"
+                           data-title="{{ libro.titulo }}"
+                           data-url="{{ url_for('agregar_libro_estanteria', libro_id=libro.id) }}">
+
+                           <i data-lucide="folder-plus"></i>
+                           Agregar a estantería
+
+                         </button>
+
+                         <button
+                           type="button"
+                           class="book-delete"
+                           data-id="{{ libro.id }}"
+                           data-title="{{ libro.titulo }}">
+
+                           <i data-lucide="trash-2"></i>
+                           Eliminar libro
+
+                         </button>
+
+                        </div>
+
+                        </div>
 
                     </div>
 
@@ -235,6 +264,85 @@
                     id="confirmarImportar">
 
                 Importar libro
+
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+<!-- Ventana para agregar libro a estanteria -->
+
+<dialog id="modalAgregarEstanteria" class="modal">
+
+    <form method="POST" id="formAgregarEstanteria">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="modal-header">
+
+            <h2>Agregar a estantería</h2>
+
+            <button type="button"
+                    class="close-modal"
+                    data-close="modalAgregarEstanteria"
+                    aria-label="Cerrar">
+
+                <i data-lucide="x"></i>
+
+            </button>
+
+        </div>
+
+        <p>
+            Selecciona una estantería para
+            <strong id="tituloAgregar"></strong>.
+        </p>
+
+        <div class="shelf-select-field">
+
+            <label for="seleccionarEstanteria">
+                Estantería
+            </label>
+
+            <select name="estanteria_id"
+                    id="seleccionarEstanteria"
+                    required>
+
+                <option value="" disabled selected>
+                    Selecciona una estantería
+                </option>
+
+                {% for coleccion in colecciones %}
+
+                    <option value="{{ coleccion.id }}">
+                        {{ coleccion.nombre }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+        </div>
+
+        <div class="modal-actions">
+
+            <button type="button"
+                    class="secondary-button"
+                    data-close="modalAgregarEstanteria">
+
+                Cancelar
+
+            </button>
+
+            <button type="submit"
+                    class="primary-button">
+
+                Agregar
 
             </button>
 

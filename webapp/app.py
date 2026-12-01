@@ -257,10 +257,25 @@ def biblioteca():
     except requests.RequestException:
         flash("No se pudo consultar la biblioteca.", "error")
 
+    colecciones = []
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """SELECT id, nombre FROM estanterias
+                       WHERE usuario_id = %s
+                       ORDER BY predeterminada DESC, id""",
+                    (session["usuario_id"],)
+                )
+                colecciones = cursor.fetchall()
+    except psycopg.Error:
+        flash("No se pudieron consultar las estanterías.", "error")
+
     return render_template(
         "biblioteca.html",
         libros=libros,
-        buscar=buscar
+        buscar=buscar,
+        colecciones=colecciones
     )
 
 
@@ -697,6 +712,92 @@ def detalle_estanteria(estanteria_id):
         estanteria=estanteria,
         libros=libros
     )
+
+
+# Agregar libro a estanteria
+
+@app.route("/libros/<int:libro_id>/estanterias", methods=["POST"])
+@login_required
+def agregar_libro_estanteria(libro_id):
+    estanteria_id = request.form.get("estanteria_id", type=int)
+    usuario_id = session["usuario_id"]
+    if not estanteria_id:
+        flash("Selecciona una estantería.", "error")
+        return redirect(url_for("biblioteca"))
+
+    try:
+        response = requests.get(
+            f"{API_URL}/api/libros/{libro_id}",
+            params={"usuario_id": usuario_id},
+            timeout=10
+        )
+        if response.status_code == 404:
+            abort(404)
+        response.raise_for_status()
+
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """SELECT id FROM estanterias
+                       WHERE id = %s AND usuario_id = %s FOR UPDATE""",
+                    (estanteria_id, usuario_id)
+                )
+                if not cursor.fetchone():
+                    abort(404)
+                cursor.execute(
+                    """INSERT INTO estanterias_libros (estanteria_id, libro_id)
+                       VALUES (%s, %s)
+                       ON CONFLICT (estanteria_id, libro_id) DO NOTHING""",
+                    (estanteria_id, libro_id)
+                )
+                agregado = cursor.rowcount > 0
+        if agregado:
+            flash("Libro agregado a la estantería.", "success")
+        else:
+            flash("Este libro ya está en la estantería.", "error")
+    except (requests.RequestException, psycopg.Error):
+        app.logger.exception("Error al agregar libro a estanteria")
+        flash("No se pudo agregar el libro.", "error")
+
+    return redirect(url_for("biblioteca"))
+
+
+# Quitar libro de estanteria
+
+@app.route("/estanterias/<int:estanteria_id>/quitar", methods=["POST"])
+@login_required
+def quitar_libro_estanteria(estanteria_id):
+    libro_id = request.form.get("libro_id", type=int)
+    usuario_id = session["usuario_id"]
+    if not libro_id:
+        flash("Selecciona un libro válido.", "error")
+        return redirect(url_for("detalle_estanteria", estanteria_id=estanteria_id))
+
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    """SELECT id FROM estanterias
+                       WHERE id = %s AND usuario_id = %s FOR UPDATE""",
+                    (estanteria_id, usuario_id)
+                )
+                if not cursor.fetchone():
+                    abort(404)
+                cursor.execute(
+                    """DELETE FROM estanterias_libros
+                       WHERE estanteria_id = %s AND libro_id = %s""",
+                    (estanteria_id, libro_id)
+                )
+                eliminado = cursor.rowcount > 0
+        if eliminado:
+            flash("Libro quitado de la estantería.", "success")
+        else:
+            flash("El libro no pertenece a esta estantería.", "error")
+    except psycopg.Error:
+        app.logger.exception("Error al quitar libro de estanteria")
+        flash("No se pudo quitar el libro.", "error")
+
+    return redirect(url_for("detalle_estanteria", estanteria_id=estanteria_id))
 
 
 # Verificacion de servicios

@@ -385,10 +385,34 @@
     white-space: nowrap;
 }
 
-.book-delete {
+/* Opciones de los libros */
+
+.book-card {
+    position: relative;
+}
+
+.book-card:focus-within {
+    z-index: 5;
+}
+
+.book-cover {
+    overflow: visible;
+}
+
+.book-cover img,
+.fallback-cover {
+    border-radius: inherit;
+}
+
+.book-options {
     position: absolute;
     top: 9px;
     right: 9px;
+    z-index: 2;
+}
+
+.book-menu-button,
+.book-remove {
     width: 32px;
     height: 32px;
     display: grid;
@@ -397,15 +421,80 @@
     border-radius: 7px;
     background: rgba(29, 26, 57, 0.9);
     color: var(--color-text);
+    cursor: pointer;
 }
 
-.book-delete:hover {
-    background: var(--color-rose);
+.book-menu-button:hover {
+    background: var(--color-plum);
 }
 
-.book-delete svg {
+.book-menu-button svg,
+.book-remove svg {
     width: 16px;
     height: 16px;
+}
+
+/* Menu desplegable */
+
+.book-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 195px;
+    padding: 5px;
+    background: #302640;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.book-menu[hidden] {
+    display: none;
+}
+
+.book-menu button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.book-menu button:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.book-menu button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.book-menu .book-delete {
+    color: #F28B91;
+}
+
+.book-menu .book-delete:hover {
+    background: rgba(174, 68, 90, 0.15);
+}
+
+/* Quitar libro de una estanteria */
+
+.book-remove {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+}
+
+.book-remove:hover {
+    background: var(--color-rose);
 }
 
 /* Biblioteca vacia */
@@ -507,6 +596,45 @@
     gap: 10px;
     margin-top: 25px;
 }
+
+
+/* Seleccion de estanteria */
+
+.shelf-select-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 22px;
+}
+
+.shelf-select-field label {
+    font-size: 12px;
+    color: var(--color-text);
+}
+
+.shelf-select-field select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-background);
+    color: var(--color-white);
+    font-family: var(--font-primary);
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+    color-scheme: dark;
+}
+
+.shelf-select-field select:focus {
+    border-color: var(--color-accent);
+}
+
+.shelf-select-field select option {
+    background: var(--color-background);
+    color: var(--color-white);
+}
+
 
 /* Seleccion de EPUB */
 
